@@ -1,6 +1,6 @@
 {
-  "name": "StokWarung - Inventaris & Logistik UMKM",
-  "short_name": "StokWarung",
+  "name": "StockIn",
+  "short_name": "StockIn",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#00AED6",
