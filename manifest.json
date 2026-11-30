@@ -1,10 +1,11 @@
 {
-  "name": "Stokin",
-  "short_name": "Stokin",
+  "name": "StokWarung - Inventaris & Logistik UMKM",
+  "short_name": "StokWarung",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#059669",
-  "theme_color": "#059669",
+  "background_color": "#00AED6",
+  "theme_color": "#00AED6",
+  "orientation": "portrait",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/2897/2897785.png",
