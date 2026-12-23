@@ -97,9 +97,9 @@
             <button type="button" id="btn-batal-edit" onclick="batalEdit()" class="hidden text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full">✕ Batal Edit</button>
           </div>
 
-          <!-- FITUR BARU 3: VOICE-TO-STOCK -->
+          <!-- FITUR BARU 3: VOICE-TO-STOCK + GEMINI AI -->
           <button type="button" id="btn-voice" onclick="mulaiVoiceToStock()" class="w-full mb-4 py-2.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs flex items-center justify-center gap-2 hover:bg-indigo-100 transition">
-            🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")
+            🎤 Catat Pakai Suara (AI)
           </button>
 
           <div id="switcher-mode" class="grid grid-cols-2 gap-1.5 bg-sky-50 p-1 rounded-full mb-4">
@@ -873,7 +873,7 @@
       window.open(url, '_blank');
     }
 
-    // FITUR BARU 3: VOICE-TO-STOCK (VERSI PERBAIKAN)
+    // FITUR BARU 3: VOICE-TO-STOCK + GEMINI AI (LEWAT SERVERLESS /api/gemini)
     function mulaiVoiceToStock() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
@@ -888,60 +888,72 @@
       const btn = document.getElementById('btn-voice');
       btn.innerText = '🔴 Mendengarkan... Silakan bicara';
 
-      recognition.onresult = (event) => {
+      recognition.onresult = async (event) => {
         const teksAsli = event.results[0][0].transcript;
-        const teks = teksAsli.toLowerCase().trim();
-        btn.innerText = '🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")';
+        btn.innerText = '⏳ AI sedang memproses suara...';
+        btn.disabled = true;
 
-        // 1. Deteksi Mode
-        if (teks.includes('keluar') || teks.includes('jual')) setMode('KELUAR');
-        else setMode('MASUK');
+        try {
+          const parsed = await ekstrakDataDenganGemini(teksAsli);
 
-        // 2. Deteksi Angka (Jumlah)
-        const angkaMatch = teks.match(/\d+/);
-        if (angkaMatch) document.getElementById('input-jumlah').value = angkaMatch[0];
+          if (parsed.mode === 'KELUAR') setMode('KELUAR');
+          else setMode('MASUK');
 
-        // 3. Deteksi Satuan
-        const daftarSatuan = ['dus', 'pak', 'renteng', 'karung', 'pcs', 'botol', 'sachet', 'bungkus', 'kg', 'liter'];
-        const satuanKetemu = daftarSatuan.find(s => teks.includes(s));
-        if (satuanKetemu) {
-          let satuanVal = satuanKetemu === 'renteng' ? 'Pak' : (satuanKetemu.charAt(0).toUpperCase() + satuanKetemu.slice(1));
-          document.getElementById('input-satuan').value = satuanVal;
-          toggleKonversiGrosir();
-        }
-
-        // 4. Cari di database dulu (jika cocok persis)
-        const barangKetemu = dataBarang.find(b => teks.includes(b.nama_barang.toLowerCase()));
-        if (barangKetemu) {
-          document.getElementById('input-nama').value = barangKetemu.nama_barang;
-          cekBarangOtomatis();
-        } else {
-          // 5. Jika belum ada di database, bersihkan kata perintah, angka, dan satuan
-          let namaEkstrak = teks
-            .replace(/\b(masuk|keluar|jual|beli|tambah|kurang|barang|sebanyak)\b/g, '')
-            .replace(/\d+/g, '')
-            .replace(new RegExp(`\\b(${daftarSatuan.join('|')})\\b`, 'g'), '')
-            .replace(/\s+/g, ' ')
-            .trim();
-
-          if (namaEkstrak) {
-            // Ubah huruf awal tiap kata menjadi Kapital
-            namaEkstrak = namaEkstrak.replace(/\b\w/g, c => c.toUpperCase());
-            document.getElementById('input-nama').value = namaEkstrak;
+          if (parsed.nama_barang) {
+            const cocok = dataBarang.find(b => b.nama_barang.toLowerCase() === parsed.nama_barang.toLowerCase());
+            document.getElementById('input-nama').value = cocok ? cocok.nama_barang : parsed.nama_barang;
             cekBarangOtomatis();
           }
-        }
 
-        hitungTotalSatuan();
-        alert(`Teks terbaca: "${teksAsli}"\nForm telah diisi otomatis, silakan periksa lalu tekan Simpan.`);
+          if (parsed.jumlah) document.getElementById('input-jumlah').value = parsed.jumlah;
+          if (parsed.satuan) {
+            const daftarSatuan = ['Pcs', 'Botol', 'Sachet', 'Bungkus', 'Kg', 'Liter', 'Dus', 'Pak', 'Karung'];
+            const sMatch = daftarSatuan.find(s => s.toLowerCase() === parsed.satuan.toLowerCase());
+            if (sMatch) {
+              document.getElementById('input-satuan').value = sMatch;
+              toggleKonversiGrosir();
+            }
+          }
+
+          if (parsed.distributor) document.getElementById('input-distributor').value = parsed.distributor;
+          if (parsed.no_wa_distributor) document.getElementById('input-wa-distributor').value = parsed.no_wa_distributor;
+          if (parsed.id_pelanggan) document.getElementById('input-pelanggan').value = parsed.id_pelanggan;
+          if (parsed.tanggal_expired) document.getElementById('input-expired').value = parsed.tanggal_expired;
+          if (parsed.tanggal) document.getElementById('input-tanggal').value = parsed.tanggal;
+          if (parsed.penanggung_jawab) document.getElementById('input-pj').value = parsed.penanggung_jawab;
+
+          hitungTotalSatuan();
+          alert(`Teks terbaca:\n"${teksAsli}"\n\nSemua kolom sudah diisi otomatis oleh Gemini AI. Silakan periksa lalu tekan Simpan.`);
+        } catch (err) {
+          alert(`Gagal memproses dengan Gemini AI: ${err.message}\n\nTeks terbaca: "${teksAsli}"`);
+        } finally {
+          btn.innerText = '🎤 Catat Pakai Suara (AI)';
+          btn.disabled = false;
+        }
       };
 
       recognition.onerror = () => {
-        btn.innerText = '🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")';
+        btn.innerText = '🎤 Catat Pakai Suara (AI)';
+        btn.disabled = false;
         alert('Gagal menangkap suara, silakan coba lagi.');
       };
 
       recognition.start();
+    }
+
+    async function ekstrakDataDenganGemini(teks) {
+      const res = await fetch('/api/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teks, hariIni: new Date().toISOString().slice(0, 10) })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errText}`);
+      }
+
+      return await res.json();
     }
 
     cekSesiLogin();
