@@ -873,7 +873,7 @@
       window.open(url, '_blank');
     }
 
-    // FITUR BARU 3: VOICE-TO-STOCK
+    // FITUR BARU 3: VOICE-TO-STOCK (VERSI PERBAIKAN)
     function mulaiVoiceToStock() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
@@ -889,31 +889,51 @@
       btn.innerText = '🔴 Mendengarkan... Silakan bicara';
 
       recognition.onresult = (event) => {
-        const teks = event.results[0][0].transcript.toLowerCase();
+        const teksAsli = event.results[0][0].transcript;
+        const teks = teksAsli.toLowerCase().trim();
         btn.innerText = '🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")';
 
+        // 1. Deteksi Mode
         if (teks.includes('keluar') || teks.includes('jual')) setMode('KELUAR');
         else setMode('MASUK');
 
+        // 2. Deteksi Angka (Jumlah)
         const angkaMatch = teks.match(/\d+/);
         if (angkaMatch) document.getElementById('input-jumlah').value = angkaMatch[0];
 
-        const daftarSatuan = ['dus', 'pak', 'karung', 'pcs', 'botol', 'sachet', 'bungkus', 'kg', 'liter'];
+        // 3. Deteksi Satuan
+        const daftarSatuan = ['dus', 'pak', 'renteng', 'karung', 'pcs', 'botol', 'sachet', 'bungkus', 'kg', 'liter'];
         const satuanKetemu = daftarSatuan.find(s => teks.includes(s));
         if (satuanKetemu) {
-          const capitalized = satuanKetemu.charAt(0).toUpperCase() + satuanKetemu.slice(1);
-          document.getElementById('input-satuan').value = capitalized;
+          let satuanVal = satuanKetemu === 'renteng' ? 'Pak' : (satuanKetemu.charAt(0).toUpperCase() + satuanKetemu.slice(1));
+          document.getElementById('input-satuan').value = satuanVal;
           toggleKonversiGrosir();
         }
 
+        // 4. Cari di database dulu (jika cocok persis)
         const barangKetemu = dataBarang.find(b => teks.includes(b.nama_barang.toLowerCase()));
         if (barangKetemu) {
           document.getElementById('input-nama').value = barangKetemu.nama_barang;
           cekBarangOtomatis();
+        } else {
+          // 5. Jika belum ada di database, bersihkan kata perintah, angka, dan satuan
+          let namaEkstrak = teks
+            .replace(/\b(masuk|keluar|jual|beli|tambah|kurang|barang|sebanyak)\b/g, '')
+            .replace(/\d+/g, '')
+            .replace(new RegExp(`\\b(${daftarSatuan.join('|')})\\b`, 'g'), '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          if (namaEkstrak) {
+            // Ubah huruf awal tiap kata menjadi Kapital
+            namaEkstrak = namaEkstrak.replace(/\b\w/g, c => c.toUpperCase());
+            document.getElementById('input-nama').value = namaEkstrak;
+            cekBarangOtomatis();
+          }
         }
 
         hitungTotalSatuan();
-        alert(`Teks terbaca: "${teks}"\nForm telah diisi otomatis, silakan periksa lalu tekan Simpan.`);
+        alert(`Teks terbaca: "${teksAsli}"\nForm telah diisi otomatis, silakan periksa lalu tekan Simpan.`);
       };
 
       recognition.onerror = () => {
