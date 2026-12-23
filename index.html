@@ -97,6 +97,11 @@
             <button type="button" id="btn-batal-edit" onclick="batalEdit()" class="hidden text-xs font-bold text-rose-600 bg-rose-50 px-3 py-1 rounded-full">✕ Batal Edit</button>
           </div>
 
+          <!-- FITUR BARU 3: VOICE-TO-STOCK -->
+          <button type="button" id="btn-voice" onclick="mulaiVoiceToStock()" class="w-full mb-4 py-2.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs flex items-center justify-center gap-2 hover:bg-indigo-100 transition">
+            🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")
+          </button>
+
           <div id="switcher-mode" class="grid grid-cols-2 gap-1.5 bg-sky-50 p-1 rounded-full mb-4">
             <button type="button" id="btn-mode-masuk" onclick="setMode('MASUK')" class="py-2 rounded-full text-xs font-bold bg-[#00AED6] text-white shadow-sm transition">+ Barang Masuk</button>
             <button type="button" id="btn-mode-keluar" onclick="setMode('KELUAR')" class="py-2 rounded-full text-xs font-bold text-[#0077C8] transition">- Barang Keluar</button>
@@ -157,6 +162,17 @@
             <div id="grup-distributor">
               <label class="block text-xs font-bold text-gray-700 mb-1">Dari Distributor Mana</label>
               <input type="text" id="input-distributor" required placeholder="Contoh: PT Sumber Makmur / Agen Jaya" class="w-full border border-gray-200 bg-gray-50/70 rounded-2xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
+              <!-- FITUR BARU 2: NO WA DISTRIBUTOR -->
+              <div class="mt-2.5">
+                <label class="block text-xs font-bold text-gray-700 mb-1">No. WA Distributor (Opsional)</label>
+                <input type="tel" id="input-wa-distributor" placeholder="Contoh: 081234567890" class="w-full border border-gray-200 bg-gray-50/70 rounded-2xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
+              </div>
+            </div>
+
+            <!-- FITUR BARU 1: TANGGAL KEDALUWARSA -->
+            <div id="grup-expired">
+              <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal Kedaluwarsa (Opsional)</label>
+              <input type="date" id="input-expired" class="w-full border border-gray-200 bg-gray-50/70 rounded-2xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
             </div>
 
             <div id="grup-pelanggan" class="hidden">
@@ -214,7 +230,7 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-gray-700 mb-1">Satuan Utama</label>
-                <select id="edit-barang-satuan" class="w-full border border-gray-200 bg-gray-50 rounded-2xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
+                <select id="edit-barang-satuan" class="w-full border border-gray-200 bg-gray-50 rounded-2xl px-3 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
                   <option value="Pcs">Pcs</option>
                   <option value="Botol">Botol</option>
                   <option value="Sachet">Sachet</option>
@@ -247,7 +263,7 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://wimzvzykybvpvqyyyzls.supabase.co/rest/v1/';
+    const SUPABASE_URL = 'https://wimzvzykybvpvqyyyzls.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_zId1ulc7W0FkHgth6yOXqQ_MxZuYTfp';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -300,6 +316,9 @@
         document.getElementById('input-satuan-dasar').value = satuanAman;
         if (barangAda.isi_per_dus > 1) {
           document.getElementById('input-isi-grosir').value = barangAda.isi_per_dus;
+        }
+        if (barangAda.no_wa_distributor && !document.getElementById('input-wa-distributor').value) {
+          document.getElementById('input-wa-distributor').value = barangAda.no_wa_distributor;
         }
         hitungTotalSatuan();
       }
@@ -393,6 +412,7 @@
       const judul = document.getElementById('judul-form');
       const grupDistributor = document.getElementById('grup-distributor');
       const inputDistributor = document.getElementById('input-distributor');
+      const grupExpired = document.getElementById('grup-expired');
       const grupPelanggan = document.getElementById('grup-pelanggan');
       const inputPelanggan = document.getElementById('input-pelanggan');
 
@@ -403,6 +423,7 @@
         btnSubmit.innerText = editTransaksiData ? 'Simpan Perubahan Masuk' : 'Simpan Barang Masuk';
         judul.innerText = editTransaksiData ? 'Edit Barang Masuk' : 'Catat Barang Masuk';
         grupDistributor.classList.remove('hidden');
+        grupExpired.classList.remove('hidden');
         inputDistributor.required = true;
         grupPelanggan.classList.add('hidden');
         inputPelanggan.required = false;
@@ -413,6 +434,7 @@
         btnSubmit.innerText = editTransaksiData ? 'Simpan Perubahan Keluar' : 'Simpan Barang Keluar';
         judul.innerText = editTransaksiData ? 'Edit Barang Keluar' : 'Catat Barang Keluar';
         grupDistributor.classList.add('hidden');
+        grupExpired.classList.add('hidden');
         inputDistributor.required = false;
         grupPelanggan.classList.remove('hidden');
         inputPelanggan.required = true;
@@ -424,12 +446,13 @@
       const { data: barang, error: errB } = await db.from('barang').select('*').order('nama_barang', { ascending: true });
       if (errB) { alert('Error memuat stok barang: ' + errB.message); return; }
       dataBarang = barang || [];
-      renderBarang(dataBarang);
-      updateDatalist();
 
       const { data: riwayat, error: errR } = await db.from('transaksi_stok').select('*').order('created_at', { ascending: false });
       if (errR) { alert('Error memuat riwayat: ' + errR.message); return; }
       dataRiwayat = riwayat || [];
+
+      renderBarang(dataBarang);
+      updateDatalist();
       renderRiwayat();
     }
 
@@ -443,6 +466,9 @@
         return;
       }
 
+      const hariIni = new Date();
+      hariIni.setHours(0, 0, 0, 0);
+
       container.innerHTML = list.map(item => {
         const satuanAsli = SATUAN_GROSIR.includes(item.satuan) ? 'Pcs' : (item.satuan || 'Pcs');
         const isiGrosir = item.isi_per_dus || 1;
@@ -452,20 +478,54 @@
           const sisaEcer = item.stok_saat_ini % isiGrosir;
           infoGrosir = `<p class="text-[11px] text-[#0088D1] font-semibold mt-0.5">≈ ${jmlPaket} Dus/Pak${sisaEcer > 0 ? ` + ${sisaEcer} ${satuanAsli}` : ''} (@${isiGrosir} ${satuanAsli})</p>`;
         }
+
+        // FITUR BARU 1: DEAD STOCK & SMART EXPIRY RADAR
+        let badges = [];
+        if (item.tanggal_expired) {
+          const tglExp = new Date(item.tanggal_expired + 'T00:00:00');
+          const selisihHari = Math.ceil((tglExp - hariIni) / (1000 * 60 * 60 * 24));
+          if (selisihHari < 0) {
+            badges.push(`<span class="inline-block text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">⚠️ Sudah Expired!</span>`);
+          } else if (selisihHari <= 30) {
+            badges.push(`<span class="inline-block text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">⚠️ Expired ${selisihHari} hari lagi</span>`);
+          }
+        }
+
+        const trxKeluarTerakhir = dataRiwayat.find(
+          r => r.nama_barang.toLowerCase() === item.nama_barang.toLowerCase() && r.jenis_transaksi === 'KELUAR'
+        );
+        const refTanggalStr = trxKeluarTerakhir ? trxKeluarTerakhir.tanggal : (item.updated_at ? item.updated_at.slice(0, 10) : null);
+        if (refTanggalStr && item.stok_saat_ini > 0) {
+          const tglRef = new Date(refTanggalStr + 'T00:00:00');
+          const hariMengendap = Math.floor((hariIni - tglRef) / (1000 * 60 * 60 * 24));
+          if (hariMengendap > 14) {
+            badges.push(`<span class="inline-block text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">💤 Dead Stock (${hariMengendap} hari)</span>`);
+          }
+        }
+        const badgeHtml = badges.length > 0 ? `<div class="flex flex-wrap gap-1 mt-1.5">${badges.join('')}</div>` : '';
+
+        // FITUR BARU 2: TOMBOL 1-CLICK ORDER WA JIKA STOK <= STOK_MINIMUM (DEFAULT 5)
+        const batasMin = item.stok_minimum || 5;
+        const tombolWA = item.stok_saat_ini <= batasMin
+          ? `<button onclick="pesanRestockWA('${item.nama_barang.replace(/'/g, "\\'")}', '${satuanAsli}', ${isiGrosir}, '${item.no_wa_distributor || ''}')" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1 rounded-full font-bold transition">📲 Order WA</button>`
+          : '';
+
         return `
           <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm space-y-2.5">
             <div class="flex justify-between items-start gap-2">
               <div>
                 <h3 class="font-bold text-gray-800 text-sm">${item.nama_barang}</h3>
                 ${infoGrosir}
+                ${badgeHtml}
                 <p class="text-[11px] text-gray-400 mt-0.5">Update: ${new Date(item.updated_at).toLocaleDateString('id-ID')}</p>
               </div>
               <div class="text-right shrink-0">
                 <p class="text-[10px] text-gray-400 mb-1">Stok Terakhir</p>
-                <span class="px-3.5 py-1 rounded-full text-xs font-extrabold ${item.stok_saat_ini <= 5 ? 'bg-amber-100 text-amber-700' : 'bg-sky-50 text-[#0088D1] border border-sky-200'}">${item.stok_saat_ini} ${satuanAsli}</span>
+                <span class="px-3.5 py-1 rounded-full text-xs font-extrabold ${item.stok_saat_ini <= batasMin ? 'bg-amber-100 text-amber-700' : 'bg-sky-50 text-[#0088D1] border border-sky-200'}">${item.stok_saat_ini} ${satuanAsli}</span>
               </div>
             </div>
-            <div class="flex justify-end gap-2 pt-2 border-t border-gray-100">
+            <div class="flex justify-end flex-wrap gap-2 pt-2 border-t border-gray-100">
+              ${tombolWA}
               <button onclick="bukaModalEditBarang(${item.id})" class="text-[11px] bg-sky-50 text-[#0077C8] hover:bg-sky-100 px-3 py-1 rounded-full font-bold transition">✏️ Ubah Stok</button>
               <button onclick="hapusBarangStok(${item.id})" class="text-[11px] bg-rose-50 text-rose-600 hover:bg-rose-100 px-3 py-1 rounded-full font-bold transition">🗑️ Hapus</button>
             </div>
@@ -516,7 +576,6 @@
 
       if (error) { alert('Gagal mengubah stok barang: ' + error.message); return; }
 
-      // Jika nama barang ikut diubah, perbarui juga di tabel riwayat agar sinkron
       if (barangLama.nama_barang !== namaBaru) {
         await db.from('transaksi_stok')
           .update({ nama_barang: namaBaru })
@@ -533,10 +592,8 @@
 
       if (!confirm(`Hapus barang "${barang.nama_barang}" dari daftar stok?\n\nCatatan: Semua riwayat masuk/keluar untuk barang ini juga akan ikut dihapus agar data tetap bersih.`)) return;
 
-      // Hapus riwayat transaksi terkait barang ini terlebih dahulu
       await db.from('transaksi_stok').delete().eq('nama_barang', barang.nama_barang);
 
-      // Hapus barang dari tabel master stok
       const { error } = await db.from('barang').delete().eq('id', id);
       if (error) { alert('Gagal menghapus barang: ' + error.message); return; }
 
@@ -624,6 +681,8 @@
       toggleKonversiGrosir();
 
       document.getElementById('input-distributor').value = trx.distributor || '';
+      document.getElementById('input-wa-distributor').value = trx.no_wa_distributor || '';
+      document.getElementById('input-expired').value = trx.tanggal_expired || '';
       document.getElementById('input-pelanggan').value = trx.id_pelanggan || '';
       document.getElementById('input-tanggal').value = trx.tanggal;
       document.getElementById('input-pj').value = trx.penanggung_jawab;
@@ -654,6 +713,8 @@
       const totalUnitBaru = isGrosir ? (jumlahInput * isiGrosir) : jumlahInput;
 
       const distributor = document.getElementById('input-distributor').value.trim();
+      const noWaDistributor = document.getElementById('input-wa-distributor').value.trim() || null;
+      const expired = document.getElementById('input-expired').value || null;
       const idPelanggan = document.getElementById('input-pelanggan').value.trim();
       const tanggal = document.getElementById('input-tanggal').value;
       const pj = document.getElementById('input-pj').value.trim();
@@ -685,12 +746,18 @@
 
         const updateBarangObj = { stok_saat_ini: stokSetelahEdit, satuan: satuanFinal, updated_at: new Date() };
         if (isGrosir && isiGrosir > 1) updateBarangObj.isi_per_dus = isiGrosir;
+        if (editTransaksiData.jenis_transaksi === 'MASUK') {
+          if (expired) updateBarangObj.tanggal_expired = expired;
+          if (noWaDistributor) updateBarangObj.no_wa_distributor = noWaDistributor;
+        }
         const { error: errB } = await db.from('barang').update(updateBarangObj).eq('id', barangAda.id);
         if (errB) { alert('Gagal memperbarui stok barang: ' + errB.message); return; }
 
         const { error: errT } = await db.from('transaksi_stok').update({
           tanggal, penanggung_jawab: pj, jumlah: totalUnitBaru, satuan_input: satuanInput, jumlah_input: jumlahInput,
           distributor: editTransaksiData.jenis_transaksi === 'MASUK' ? distributor : null,
+          no_wa_distributor: editTransaksiData.jenis_transaksi === 'MASUK' ? noWaDistributor : null,
+          tanggal_expired: editTransaksiData.jenis_transaksi === 'MASUK' ? expired : null,
           id_pelanggan: editTransaksiData.jenis_transaksi === 'KELUAR' ? idPelanggan : null,
           stok_akhir: stokSetelahEdit
         }).eq('id', editTransaksiData.id);
@@ -717,18 +784,38 @@
       if (barangAda) {
         const updateData = { stok_saat_ini: stokTerakhir, satuan: satuanFinal, updated_at: new Date() };
         if (isGrosir && isiGrosir > 1) updateData.isi_per_dus = isiGrosir;
+        if (modeSaatIni === 'MASUK') {
+          if (expired) updateData.tanggal_expired = expired;
+          if (noWaDistributor) updateData.no_wa_distributor = noWaDistributor;
+        }
         resBarang = await db.from('barang').update(updateData).eq('id', barangAda.id);
       } else {
         resBarang = await db.from('barang').insert([{
-          user_id: currentUser.id, nama_barang: nama, stok_saat_ini: stokTerakhir, satuan: satuanFinal, isi_per_dus: isiGrosir
+          user_id: currentUser.id,
+          nama_barang: nama,
+          stok_saat_ini: stokTerakhir,
+          satuan: satuanFinal,
+          isi_per_dus: isiGrosir,
+          tanggal_expired: modeSaatIni === 'MASUK' ? expired : null,
+          no_wa_distributor: modeSaatIni === 'MASUK' ? noWaDistributor : null
         }]);
       }
       if (resBarang.error) { alert('GAGAL menyimpan stok: ' + resBarang.error.message); return; }
 
       const resTransaksi = await db.from('transaksi_stok').insert([{
-        user_id: currentUser.id, nama_barang: barangAda ? barangAda.nama_barang : nama, jenis_transaksi: modeSaatIni,
-        tanggal, penanggung_jawab: pj, jumlah: totalUnitBaru, satuan_input: satuanInput, jumlah_input: jumlahInput,
-        distributor: modeSaatIni === 'MASUK' ? distributor : null, id_pelanggan: modeSaatIni === 'KELUAR' ? idPelanggan : null, stok_akhir: stokTerakhir
+        user_id: currentUser.id,
+        nama_barang: barangAda ? barangAda.nama_barang : nama,
+        jenis_transaksi: modeSaatIni,
+        tanggal,
+        penanggung_jawab: pj,
+        jumlah: totalUnitBaru,
+        satuan_input: satuanInput,
+        jumlah_input: jumlahInput,
+        distributor: modeSaatIni === 'MASUK' ? distributor : null,
+        no_wa_distributor: modeSaatIni === 'MASUK' ? noWaDistributor : null,
+        tanggal_expired: modeSaatIni === 'MASUK' ? expired : null,
+        id_pelanggan: modeSaatIni === 'KELUAR' ? idPelanggan : null,
+        stok_akhir: stokTerakhir
       }]);
       if (resTransaksi.error) { alert('GAGAL menyimpan riwayat: ' + resTransaksi.error.message); return; }
 
@@ -770,6 +857,70 @@
       const { error } = await db.from('transaksi_stok').delete().eq('id', id);
       if (error) { alert('Gagal menghapus: ' + error.message); return; }
       muatSemuaData();
+    }
+
+    // FITUR BARU 2: 1-CLICK WHATSAPP RESTOCK ORDER
+    function pesanRestockWA(namaBarang, satuan, isiDus, noWa) {
+      let nomor = (noWa || '').replace(/[^0-9]/g, '');
+      if (nomor.startsWith('0')) nomor = '62' + nomor.slice(1);
+
+      const namaWarung = document.getElementById('label-nama-warung').innerText;
+      const infoGrosir = isiDus > 1 ? ` (isi ${isiDus} ${satuan}/dus)` : '';
+      const pesan = `Halo, saya dari *${namaWarung}* ingin pesan restock:\n- Barang: *${namaBarang}*${infoGrosir}\n- Mohon info ketersediaan dan total harganya. Terima kasih!`;
+
+      const url = `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`;
+      window.open(url, '_blank');
+    }
+
+    // FITUR BARU 3: VOICE-TO-STOCK
+    function mulaiVoiceToStock() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('Browser Anda tidak mendukung fitur suara. Gunakan Google Chrome di Android/Desktop.');
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID';
+      recognition.interimResults = false;
+
+      const btn = document.getElementById('btn-voice');
+      btn.innerText = '🔴 Mendengarkan... Silakan bicara';
+
+      recognition.onresult = (event) => {
+        const teks = event.results[0][0].transcript.toLowerCase();
+        btn.innerText = '🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")';
+
+        if (teks.includes('keluar') || teks.includes('jual')) setMode('KELUAR');
+        else setMode('MASUK');
+
+        const angkaMatch = teks.match(/\d+/);
+        if (angkaMatch) document.getElementById('input-jumlah').value = angkaMatch[0];
+
+        const daftarSatuan = ['dus', 'pak', 'karung', 'pcs', 'botol', 'sachet', 'bungkus', 'kg', 'liter'];
+        const satuanKetemu = daftarSatuan.find(s => teks.includes(s));
+        if (satuanKetemu) {
+          const capitalized = satuanKetemu.charAt(0).toUpperCase() + satuanKetemu.slice(1);
+          document.getElementById('input-satuan').value = capitalized;
+          toggleKonversiGrosir();
+        }
+
+        const barangKetemu = dataBarang.find(b => teks.includes(b.nama_barang.toLowerCase()));
+        if (barangKetemu) {
+          document.getElementById('input-nama').value = barangKetemu.nama_barang;
+          cekBarangOtomatis();
+        }
+
+        hitungTotalSatuan();
+        alert(`Teks terbaca: "${teks}"\nForm telah diisi otomatis, silakan periksa lalu tekan Simpan.`);
+      };
+
+      recognition.onerror = () => {
+        btn.innerText = '🎤 Catat Pakai Suara (Contoh: "Masuk Indomie 2 dus")';
+        alert('Gagal menangkap suara, silakan coba lagi.');
+      };
+
+      recognition.start();
     }
 
     cekSesiLogin();
