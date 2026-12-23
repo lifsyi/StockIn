@@ -860,14 +860,23 @@
       muatSemuaData();
     }
 
-    // FITUR BARU 2: 1-CLICK WHATSAPP RESTOCK ORDER
+    // FITUR BARU 2: 1-CLICK WHATSAPP RESTOCK ORDER (DENGAN GREETING & JUMLAH)
     function pesanRestockWA(namaBarang, satuan, isiDus, noWa) {
       let nomor = (noWa || '').replace(/[^0-9]/g, '');
       if (nomor.startsWith('0')) nomor = '62' + nomor.slice(1);
 
+      const jumlahOrder = prompt(`Masukkan jumlah "${namaBarang}" yang ingin dipesan (contoh: 2 dus / 20 pcs):`, '1 Dus');
+      if (jumlahOrder === null) return;
+
+      const jam = new Date().getHours();
+      let sapaan = 'Selamat pagi';
+      if (jam >= 11 && jam < 15) sapaan = 'Selamat siang';
+      else if (jam >= 15 && jam < 18) sapaan = 'Selamat sore';
+      else if (jam >= 18 || jam < 4) sapaan = 'Selamat malam';
+
       const namaWarung = document.getElementById('label-nama-warung').innerText;
       const infoGrosir = isiDus > 1 ? ` (isi ${isiDus} ${satuan}/dus)` : '';
-      const pesan = `Halo, saya dari *${namaWarung}* ingin pesan restock:\n- Barang: *${namaBarang}*${infoGrosir}\n- Mohon info ketersediaan dan total harganya. Terima kasih!`;
+      const pesan = `${sapaan}, kami dari *${namaWarung}* ingin menanyakan dan memesan barang berikut:\n\n- Nama Barang: *${namaBarang}*${infoGrosir}\n- Jumlah Pesanan: *${jumlahOrder.trim() || '-'}*\n\nMohon info persediaannya, apakah barang tersebut tersedia atau tidak? Jika tersedia, apakah bisa dikirim secepatnya? Terima kasih!`;
 
       const url = `https://wa.me/${nomor}?text=${encodeURIComponent(pesan)}`;
       window.open(url, '_blank');
