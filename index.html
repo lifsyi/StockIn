@@ -181,7 +181,7 @@
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">Tanggal</label>
+              <label id="label-tanggal" class="block text-xs font-bold text-gray-700 mb-1">Tanggal Masuk</label>
               <input type="date" id="input-tanggal" required class="w-full border border-gray-200 bg-gray-50/70 rounded-2xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:border-[#00AED6]">
             </div>
 
@@ -410,6 +410,7 @@
       const btnKeluar = document.getElementById('btn-mode-keluar');
       const btnSubmit = document.getElementById('btn-submit');
       const judul = document.getElementById('judul-form');
+      const labelTanggal = document.getElementById('label-tanggal');
       const grupDistributor = document.getElementById('grup-distributor');
       const inputDistributor = document.getElementById('input-distributor');
       const grupExpired = document.getElementById('grup-expired');
@@ -422,6 +423,7 @@
         btnSubmit.className = 'w-full gopay-gradient hover:opacity-95 text-white font-bold py-3.5 rounded-full shadow-lg shadow-sky-500/30 transition mt-2 text-sm';
         btnSubmit.innerText = editTransaksiData ? 'Simpan Perubahan Masuk' : 'Simpan Barang Masuk';
         judul.innerText = editTransaksiData ? 'Edit Barang Masuk' : 'Catat Barang Masuk';
+        labelTanggal.innerText = 'Tanggal Masuk';
         grupDistributor.classList.remove('hidden');
         grupExpired.classList.remove('hidden');
         inputDistributor.required = true;
@@ -433,6 +435,7 @@
         btnSubmit.className = 'w-full bg-rose-500 hover:bg-rose-600 text-white font-bold py-3.5 rounded-full shadow-lg shadow-rose-500/30 transition mt-2 text-sm';
         btnSubmit.innerText = editTransaksiData ? 'Simpan Perubahan Keluar' : 'Simpan Barang Keluar';
         judul.innerText = editTransaksiData ? 'Edit Barang Keluar' : 'Catat Barang Keluar';
+        labelTanggal.innerText = 'Tanggal Keluar';
         grupDistributor.classList.add('hidden');
         grupExpired.classList.add('hidden');
         inputDistributor.required = false;
@@ -504,11 +507,9 @@
         }
         const badgeHtml = badges.length > 0 ? `<div class="flex flex-wrap gap-1 mt-1.5">${badges.join('')}</div>` : '';
 
-        // FITUR BARU 2: TOMBOL 1-CLICK ORDER WA JIKA STOK <= STOK_MINIMUM (DEFAULT 5)
+        // FITUR BARU 2: TOMBOL 1-CLICK ORDER WA SELALU TAMPIL DI SETIAP KARTU BARANG
         const batasMin = item.stok_minimum || 5;
-        const tombolWA = item.stok_saat_ini <= batasMin
-          ? `<button onclick="pesanRestockWA('${item.nama_barang.replace(/'/g, "\\'")}', '${satuanAsli}', ${isiGrosir}, '${item.no_wa_distributor || ''}')" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1 rounded-full font-bold transition">📲 Order WA</button>`
-          : '';
+        const tombolWA = `<button onclick="pesanRestockWA('${item.nama_barang.replace(/'/g, "\\'")}', '${satuanAsli}', ${isiGrosir}, '${item.no_wa_distributor || ''}')" class="text-[11px] bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1 rounded-full font-bold transition">📲 Order WA</button>`;
 
         return `
           <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm space-y-2.5">
@@ -645,7 +646,7 @@
               <div class="col-span-2 pt-1.5 border-t border-gray-200/70">${isMasuk ? `🚚 Distributor: <strong>${r.distributor || '-'}</strong>` : `🪪 ID Pelanggan/Member: <strong>${r.id_pelanggan || '-'}</strong>`}</div>
             </div>
             <div class="flex justify-between text-[11px] text-gray-500 pt-0.5">
-              <span>📅 ${r.tanggal}</span>
+              <span>📅 ${isMasuk ? 'Masuk' : 'Keluar'}: ${r.tanggal}</span>
               <span>👤 PJ: <strong>${r.penanggung_jawab}</strong></span>
             </div>
           </div>
